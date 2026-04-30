@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCI-GENESIS: Mission Earth Rescue</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;900&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4CAF50;
+            --secondary: #2196F3;
+            --accent: #FF9800;
+            --danger: #F44336;
+            --dark: #333;
+            --light: #f9f9f9;
+            --physics: #673AB7;
+            --chemistry: #E91E63;
+            --biology: #009688;
+            --easy-color: #00c853;
+            --medium-color: #2979ff;
+            --hard-color: #d50000;
+            --bg-gradient: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            --transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Nunito', sans-serif;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow-x: hidden;
+            color: #fff;
+        }
+
+        #bg-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* --- UI Containers --- */
+        #game-container {
+            width: 90%;
+            max-width: 900px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            padding: 40px;
+            position: relative;
+            z-index: 10;
+            text-align: center;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            margin: 20px;
+        }
+
+        .screen {
+            display: none;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* --- Setup Screen Styles --- */
+        .sci-title {
+            font-family: 'Fredoka One', cursive;
+            font-size: clamp(2.5rem, 8vw, 4.5rem);
+            color: #fff;
+            text-shadow: 0 0 20px var(--secondary), 0 0 40px var(--physics);
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-family: 'Fredoka One', cursive;
+            font-size: 1.5rem;
+            color: #c4b5fd;
+            margin-bottom: 30px;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 25px;
+            padding: 25px;
+            margin-bottom: 25px;
+        }
+
+        .section-label {
+            font-family: 'Fredoka One', cursive;
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: #e0d4ff;
+        }
+
+        .selection-grid {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .card {
+            flex: 1;
+            min-width: 140px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 3px solid transparent;
+            border-radius: 20px;
+            padding: 20px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .card.selected {
+            transform: translateY(-5px) scale(1.05);
+        }
+
+        .class-card.selected {
+            border-color: var(--secondary);
+            box-shadow: 0 0 20px var(--secondary);
+        }
+
+        .diff-card[data-diff="Easy"].selected {
+            border-color: var(--easy-color);
+            box-shadow: 0 0 20px var(--easy-color);
+        }
+
+        .diff-card[data-diff="Medium"].selected {
+            border-color: var(--medium-color);
+            box-shadow: 0 0 20px var(--medium-color);
+        }
+
+        .diff-card[data-diff="Hard"].selected {
+            border-color: var(--hard-color);
+            box-shadow: 0 0 20px var(--hard-color);
+        }
+
+        .card-icon {
+            font-size: 2.5rem;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .card-title {
+            font-family: 'Fredoka One', cursive;
+            font-size: 1.2rem;
+        }
+
+        /* --- Game UI Elements --- */
+        .stats-bar {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+        }
+
+        .stat {
+            font-weight: 900;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        #earth-progress {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), #81c784);
+            transition: width 0.5s ease;
+        }
+
+        .choice-btn {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 10px;
+            text-align: left;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .choice-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: var(--secondary);
+        }
+
+        .choice-btn.correct {
+            background: var(--primary) !important;
+        }
+
+        .choice-btn.wrong {
+            background: var(--danger) !important;
+        }
+
+        /* --- Buttons --- */
+        .btn-start {
+            font-family: 'Fredoka One', cursive;
+            padding: 18px 50px;
+            font-size: 1.5rem;
+            border-radius: 50px;
+            border: none;
+            cursor: pointer;
+            background: linear-gradient(135deg, #7c3aed, #4f46e5);
+            color: #fff;
+            box-shadow: 0 10px 30px rgba(124, 58, 237, 0.4);
+            transition: var(--transition);
+        }
+
+        .btn-start:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-start:not(:disabled):hover {
+            transform: scale(1.05);
+            box-shadow: 0 15px 40px rgba(124, 58, 237, 0.6);
+        }
+
+        /* --- INFO Button (always on top-right) --- */
+        #info-fab {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 12px 22px;
+            font-family: 'Fredoka One', cursive;
+            font-size: 1.1rem;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.25s;
+            letter-spacing: 1px;
+        }
+
+        #info-fab:hover {
+            transform: scale(1.08) translateY(-2px);
+            box-shadow: 0 10px 28px rgba(102, 126, 234, 0.65);
+        }
+
+        /* --- Music Toggle --- */
+        #music-toggle {
+            position: fixed;
+            top: 20px;
+            right: 140px;
+            z-index: 9999;
+            background: #fff;
+            border: 2px solid var(--secondary);
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s;
+        }
+
+        #music-toggle:hover {
+            transform: scale(1.1);
+        }
+
+        #music-toggle.off {
+            opacity: 0.6;
+            grayscale: 1;
+        }
+
+        /* --- INFO Modal Overlay --- */
+        #info-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            background: rgba(10, 10, 30, 0.75);
+            backdrop-filter: blur(6px);
+            justify-content: center;
+            align-items: flex-start;
+            overflow-y: auto;
+            padding: 40px 16px;
+        }
+
+        #info-modal.open {
+            display: flex;
+            animation: fadeIn 0.35s ease-out;
+        }
+
+        #info-modal-inner {
+            background: #fff;
+            border-radius: 28px;
+            width: 100%;
+            max-width: 750px;
+            overflow: hidden;
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35);
+        }
+
+        .info-modal-header {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            padding: 28px 30px 20px;
+            color: white;
+            position: relative;
+            text-align: center;
+        }
+
+        .info-modal-header h2 {
+            font-family: 'Fredoka One', cursive;
+            font-size: 2rem;
+            color: white;
+            margin: 0;
+        }
+
+        .info-modal-header p {
+            opacity: 0.85;
+            font-size: 1rem;
+            margin-top: 6px;
+        }
+
+        #close-info-btn {
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        #close-info-btn:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        .info-modal-body {
+            padding: 30px;
+        }
+
+        /* --- Participant Cards --- */
+        .section-title {
+            font-family: 'Fredoka One', cursive;
+            font-size: 1.4rem;
+            margin: 0 0 18px 0;
+            color: #764ba2;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-title::after {
+            content: '';
+            flex: 1;
+            height: 2px;
+            background: linear-gradient(90deg, #764ba2, transparent);
+            margin-left: 10px;
+            border-radius: 2px;
+        }
+
+        .participants-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 35px;
+        }
+
+        @media (max-width: 560px) {
+            .participants-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .participant-card {
+            border-radius: 20px;
+            padding: 22px;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+            border: 2px solid transparent;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .participant-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
+        }
+
+        .participant-card.p1 {
+            background: linear-gradient(135deg, #e8f5ff 0%, #f0e6ff 100%);
+            border-color: #b39ddb;
+        }
+
+        .participant-card.p2 {
+            background: linear-gradient(135deg, #ffffff 0%, #ffffff 100%);
+            border-color: hsl(256, 82%, 76%);
+        }
+
+        .p-badge {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            font-family: 'Fredoka One', cursive;
+            font-size: 0.8rem;
+            padding: 4px 12px;
+            border-radius: 20px;
+            color: white;
+        }
+
+        .p1 .p-badge {
+            background: #673ab7;
+        }
+
+        .p2 .p-badge {
+            background: #e91e63;
+        }
+
+        .p-avatar {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .participant-card h3 {
+            font-family: 'Fredoka One', cursive;
+            font-size: 1.25rem;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .p-detail {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            margin: 6px 0;
+            font-size: 0.95rem;
+            color: #555;
+        }
+
+        .p-detail span:first-child {
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
+        /* --- Game Rules Section --- */
+        .rules-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        @media (max-width: 560px) {
+            .rules-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .rule-card {
+            background: #f8f9ff;
+            border-radius: 16px;
+            padding: 18px;
+            border-left: 5px solid;
+        }
+
+        .rule-card h4 {
+            font-family: 'Fredoka One', cursive;
+            font-size: 1.05rem;
+            margin-bottom: 10px;
+        }
+
+        .rule-card ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .rule-card ul li {
+            font-size: 0.9rem;
+            color: #555;
+            margin: 5px 0;
+            display: flex;
+            gap: 6px;
+        }
+
+        .rule-card.scoring {
+            border-color: #4caf50;
+        }
+
+        .rule-card.scoring h4 {
+            color: #388e3c;
+        }
+
+        .rule-card.lives {
+            border-color: #f44336;
+        }
+
+        .rule-card.lives h4 {
+            color: #c62828;
+        }
+
+        .rule-card.streaks {
+            border-color: #ff9800;
+        }
+
+        .rule-card.streaks h4 {
+            color: #e65100;
+        }
+
+        .rule-card.badges-rules {
+            border-color: #9c27b0;
+        }
+
+        .rule-card.badges-rules h4 {
+            color: #6a1b9a;
+        }
+
+        .rule-card.powerups-rules {
+            border-color: #2196f3;
+        }
+
+        .rule-card.powerups-rules h4 {
+            color: #0d47a1;
+        }
+
+        .rule-card.ranks {
+            border-color: #009688;
+        }
+
+        .rule-card.ranks h4 {
+            color: #00695c;
+        }
+
+        /* --- CHASE TRACK SYSTEM --- */
+        .chase-track {
+            width: 100%;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 30px;
+            position: relative;
+            margin-bottom: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+
+        .chase-sprite {
+            position: absolute;
+            font-size: 2rem;
+            bottom: 5px;
+            transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 0 10px rgba(0, 0, 0, 0.5));
+        }
+
+        .creature-sprite {
+            z-index: 2;
+            filter: drop-shadow(0 0 15px #ff2e63);
+        }
+
+        .player-sprite {
+            z-index: 3;
+            filter: drop-shadow(0 0 15px #4ecca3);
+            animation: runner 0.3s infinite alternate;
+        }
+
+        @keyframes runner {
+            from {
+                transform: scaleX(-1) translateY(0) rotate(-2deg);
+            }
+
+            to {
+                transform: scaleX(-1) translateY(-5px) rotate(2deg);
+            }
+        }
+
+        /* Shaking animation for danger */
+        @keyframes shake {
+            0% {
+                transform: translate(1px, 1px) rotate(0deg);
+            }
+
+            10% {
+                transform: translate(-1px, -2px) rotate(-1deg);
+            }
+
+            20% {
+                transform: translate(-3px, 0px) rotate(1deg);
+            }
+
+            30% {
+                transform: translate(3px, 2px) rotate(0deg);
+            }
+
+            40% {
+                transform: translate(1px, -1px) rotate(1deg);
+            }
+
+            100% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+        }
+
+        .danger-shake {
+            animation: shake 0.5s;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            #game-container {
+                padding: 20px;
+            }
+
+            .selection-grid {
+                flex-direction: column;
+            }
+
+            .card {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+    <canvas id="confetti-canvas" style="position:fixed; inset:0; pointer-events:none; z-index:1000;"></canvas>
+    <audio id="game-bgm" src="spongebob.mp3" loop></audio>
+
+    <!-- Music Toggle -->
+    <button id="music-toggle" class="off" onclick="toggleMusic()" title="Toggle Music">🔇</button>
+
+    <!-- INFO Floating Button -->
+    <button id="info-fab" onclick="openInfo()">ℹ️ INFO</button>
+
+    <!-- INFO Modal -->
+    <div id="info-modal" role="dialog" aria-modal="true" aria-label="Game Info">
+        <div id="info-modal-inner">
+            <div class="info-modal-header">
+                <button id="close-info-btn" onclick="closeInfo()" title="Close">✕</button>
+                <h2>🚀 SCI-GENESIS: Mission Earth Rescue</h2>
+                <h3>Event name- Design a science - based online game</h3>
+                <h3>School Registration Number: 33</h3>
+                <p>Game Details, Rules & Participants</p>
+            </div>
+            <div class="info-modal-body" style="color: #333;">
+
+                <!-- Participants -->
+                <p class="section-title">👩‍🔬 Participants</p>
+                <div class="participants-grid">
+
+                    <!-- Participant 1 -->
+                    <div class="participant-card p1">
+                        <span class="p-badge">Participant 1</span>
+                        <span class="p-avatar">👩‍💻</span>
+                        <h3>Devyanshi Vatsyayan</h3>
+                        <div class="p-detail"><span>🏫</span><span>Class VIII B2</span></div>
+                        <div class="p-detail"><span>📊</span><span>IP Score: 30 / 36</span></div>
+                        <div class="p-detail"><span>📞</span><span>9810375171 / 9810528280</span></div>
+                        <div class="p-detail"><span>📧</span><span>arti7014@gmail.com</span></div>
+                        <div class="p-detail"><span>👨‍👧</span><span>Father: Mr. Devasheesh Sharma</span></div>
+                        <div class="p-detail"><span>🧑‍🏫</span><span>Mentor: Ms. Hemlata</span></div>
+                    </div>
+
+                    <!-- Participant 2 -->
+                    <div class="participant-card p2">
+                        <span class="p-badge">Participant 2</span>
+                        <span class="p-avatar">🧑‍💻</span>
+                        <h3>Vibhuti Nigam</h3>
+                        <div class="p-detail"><span>🏫</span><span>Class VIII B2</span></div>
+                        <div class="p-detail"><span>📊</span><span>IP Score: 19</span></div>
+                        <div class="p-detail"><span>📞</span><span>8817124058 / 9711159124</span></div>
+                        <div class="p-detail"><span>📧</span><span>mayanknigam2008@gmail.com</span></div>
+                        <div class="p-detail"><span>👨‍👦</span><span>Father: Mr. Mayank Nigam</span></div>
+                        <div class="p-detail"><span>🧑‍🏫</span><span>Mentor: Mrs. Hemlata</span></div>
+                    </div>
+
+                </div>
+
+                <!-- Game Overview -->
+                <p class="section-title">🌍 Game Overview</p>
+                <p style="font-size:0.97rem; color:#555; margin-bottom:14px;">You are a <strong>young scientist</strong>
+                    on a mission to rescue Earth! Answer science questions across 3 zones to restore Earth's health from
+                    0% to 100%. The fate of the planet is in your hands!</p>
+
+                <!-- Rules Grid -->
+                <p class="section-title">📜 Rules & How to Play</p>
+                <div class="rules-grid">
+
+                    <div class="rule-card scoring">
+                        <h4>⭐ Scoring</h4>
+                        <ul>
+                            <li><span>✅</span>Correct answer: <strong>+10 pts</strong></li>
+                            <li><span>❌</span>Wrong answer: <strong>−5 pts</strong></li>
+                            <li><span>⚡</span>Answer in &lt;5 sec: <strong>+5 bonus</strong></li>
+                        </ul>
+                    </div>
+
+                    <div class="rule-card lives">
+                        <h4>❤️ Lives & Timer</h4>
+                        <ul>
+                            <li><span>❤️</span>Start with <strong>3 lives</strong></li>
+                            <li><span>💔</span>Lose 1 life per wrong answer</li>
+                            <li><span>⏱️</span>Time varies by difficulty</li>
+                        </ul>
+                    </div>
+
+                    <div class="rule-card powerups-rules">
+                        <h4>💎 Coins & Power-Ups</h4>
+                        <ul>
+                            <li><span>💎</span>Earn 1 crystal per correct answer</li>
+                            <li><span>💡</span><strong>Hint</strong>: Costs 2 💎</li>
+                            <li><span>⏩</span><strong>Skip</strong>: Costs 5 💎</li>
+                        </ul>
+                    </div>
+
+                    <div class="rule-card ranks">
+                        <h4>🏅 Final Ranks</h4>
+                        <ul>
+                            <li><span>🌱</span><strong>Beginner</strong></li>
+                            <li><span>🔬</span><strong>Expert</strong></li>
+                            <li><span>🌍</span><strong>Earth Savior</strong></li>
+                        </ul>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="game-container">
+        <!-- Setup Screen -->
+        <div id="setup-screen" class="screen active">
+            <h1 class="sci-title">SCI-GENESIS</h1>
+            <p class="subtitle">Mission: Earth Rescue</p>
+
+            <div class="glass-card">
+                <p class="section-label">📚 Choose Your Class</p>
+                <div class="selection-grid">
+                    <div class="card class-card" data-class="6" onclick="selectClass(this)">
+                        <span class="card-icon">📘</span>
+                        <div class="card-title">Class 6</div>
+                    </div>
+                    <div class="card class-card" data-class="7" onclick="selectClass(this)">
+                        <span class="card-icon">🚀</span>
+                        <div class="card-title">Class 7</div>
+                    </div>
+                    <div class="card class-card" data-class="8" onclick="selectClass(this)">
+                        <span class="card-icon">🧠</span>
+                        <div class="card-title">Class 8</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <p class="section-label">⚡ Choose Difficulty</p>
+                <div class="selection-grid">
+                    <div class="card diff-card" data-diff="Easy" onclick="selectDiff(this)">
+                        <span class="card-icon">🙂</span>
+                        <div class="card-title">Easy</div>
+                    </div>
+                    <div class="card diff-card" data-diff="Medium" onclick="selectDiff(this)">
+                        <span class="card-icon">⚡</span>
+                        <div class="card-title">Medium</div>
+                    </div>
+                    <div class="card diff-card" data-diff="Hard" onclick="selectDiff(this)">
+                        <span class="card-icon">🔥</span>
+                        <div class="card-title">Hard</div>
+                    </div>
+                </div>
+            </div>
+
+            <button id="start-btn" class="btn-start" disabled onclick="startGame()">🚀 Start Mission</button>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="screen">
+            <!-- Chase Track -->
+            <div class="chase-track" id="chase-container">
+                <div class="chase-sprite creature-sprite" id="creature-sprite">👹</div>
+                <div class="chase-sprite player-sprite" id="player-sprite">🏃</div>
+                <div style="position:absolute; right:15px; bottom:5px; font-size:1.5rem;">🏁</div>
+            </div>
+
+            <div class="stats-bar">
+                <div class="stat">⭐ <span id="score-val">0</span></div>
+                <div class="stat">💎 <span id="coins-val">0</span></div>
+                <div class="stat">❤️ <span id="lives-val">3</span></div>
+                <div class="stat">⏱️ <span id="timer-val">03:00</span></div>
+            </div>
+
+            <div class="progress-container">
+                <div id="earth-progress"></div>
+            </div>
+            <p id="earth-status">Earth Health: 0%</p>
+
+            <h2 id="level-title" style="margin-bottom: 20px; color: #fff;">Level 1: Physics Zone</h2>
+            <p id="question-text" style="font-size: 1.4rem; font-weight: bold; margin-bottom: 30px;"></p>
+            <div id="choices-container"></div>
+
+            <div style="margin-top: 30px; display: flex; gap: 10px; justify-content: center;">
+                <button class="btn-start" style="font-size: 1rem; padding: 10px 20px;" id="hint-btn"
+                    onclick="useHint()">💡 Hint (2 💎)</button>
+                <button class="btn-start" style="font-size: 1rem; padding: 10px 20px;" id="skip-btn"
+                    onclick="useSkip()">⏩ Skip (5 💎)</button>
+            </div>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="screen">
+            <h1 id="result-title" style="font-size: 3rem;">Mission Accomplished!</h1>
+            <p id="result-message" style="font-size: 1.2rem; margin: 20px 0;"></p>
+            <div style="font-size: 2.5rem; margin: 30px 0; font-family: 'Fredoka One';">
+                Score: <span id="final-score">0</span><br>
+                Rank: <span id="final-rank" style="color: var(--secondary);">Expert</span>
+            </div>
+            <button class="btn-start" onclick="location.reload()">🔄 Play Again</button>
+        </div>
+    </div>
+
+
+    <script>
+        // --- Questions Database ---
+        const questionsDB = {
+            6: {
+                Easy: [
+                    { zone: "Physics", text: "What is the SI unit of length?", choices: ["Metre", "Gram", "Litre", "Second"], correct: 0, hint: "Used for measuring distances." },
+                    { zone: "Physics", text: "Light travels in which path?", choices: ["Zigzag", "Straight line", "Curved", "Circular"], correct: 1, hint: "Think of a ray." },
+                    { zone: "Physics", text: "Shadow is formed by which object?", choices: ["Transparent", "Opaque", "Translucent", "Glowing"], correct: 1, hint: "It blocks light." },
+                    { zone: "Biology", text: "Part of plant that absorbs water?", choices: ["Leaves", "Roots", "Stem", "Flower"], correct: 1, hint: "Under the soil." },
+                    { zone: "Biology", text: "Which vitamin do we get from Sunlight?", choices: ["Vitamin A", "Vitamin C", "Vitamin D", "Vitamin B"], correct: 2, hint: "Good for bones." },
+                    { zone: "Physics", text: "What is the SI unit of mass?", choices: ["Kilogram", "Metre", "Kelvin", "Ampere"], correct: 0, hint: "Kg" },
+                    { zone: "Chemistry", text: "Standard unit of time?", choices: ["Minute", "Hour", "Second", "Day"], correct: 2, hint: "Smallest common unit." },
+                    { zone: "Chemistry", text: "Common salt is obtained from?", choices: ["River", "Sea", "Lake", "Mountain"], correct: 1, hint: "Salty water." },
+                    { zone: "Biology", text: "A predator example is?", choices: ["Deer", "Lion", "Rabbit", "Elephant"], correct: 1, hint: "Hunts others." },
+                    { zone: "Biology", text: "Vitamin C deficiency causes?", choices: ["Night Blindness", "Scurvy", "Rickets", "Beriberi"], correct: 1, hint: "Bleeding gums." },
+                    { zone: "Physics", text: "A magnet has how many poles?", choices: ["1", "2", "3", "4"], correct: 1, hint: "North and South." },
+                    { zone: "Chemistry", text: "Process of water turning to vapor?", choices: ["Freezing", "Melting", "Evaporation", "Condensation"], correct: 2, hint: "Heat causes it." },
+                    { zone: "Biology", text: "Energy giving nutrient?", choices: ["Proteins", "Vitamins", "Carbohydrates", "Minerals"], correct: 2, hint: "Main fuel." },
+                    { zone: "Biology", text: "Our body needs water for?", choices: ["Digestion", "Thinking", "Hair growth", "Sleeping"], correct: 0, hint: "Processing food." },
+                    { zone: "Physics", text: "Electric cell has how many terminals?", choices: ["1", "2", "3", "4"], correct: 1, hint: "Plus and Minus." },
+                    { zone: "Physics", text: "Device that breaks the circuit?", choices: ["Battery", "Wire", "Switch", "Bulb"], correct: 2, hint: "Used to turn off." },
+                    { zone: "Biology", text: "Example of a herbivore?", choices: ["Tiger", "Cow", "Crow", "Human"], correct: 1, hint: "Eats grass." },
+                    { zone: "Physics", text: "Opaque object example?", choices: ["Air", "Water", "Wood", "Glass"], correct: 2, hint: "No light passes." },
+                    { zone: "Biology", text: "Which organ helps us breathe?", choices: ["Heart", "Lungs", "Stomach", "Brain"], correct: 1, hint: "Air goes here." },
+                    { zone: "Chemistry", text: "Mixture of gases around Earth?", choices: ["Water", "Soil", "Atmosphere", "Rock"], correct: 2, hint: "Air." }
+                ],
+                Medium: [
+                    { zone: "Chemistry", text: "Process of solid changing to liquid?", choices: ["Freezing", "Melting", "Boiling", "Condensing"], correct: 1, hint: "Like ice to water." },
+                    { zone: "Physics", text: "Spinning of Earth on its axis is called?", choices: ["Revolution", "Rotation", "Orbit", "Tilt"], correct: 1, hint: "Causes day and night." },
+                    { zone: "Chemistry", text: "A solution where no more salt can dissolve?", choices: ["Dilute", "Saturated", "Concentrated", "Mixed"], correct: 1, hint: "It is full." },
+                    { zone: "Biology", text: "Animals that eat only plants?", choices: ["Carnivores", "Omnivores", "Herbivores", "Decomposers"], correct: 2, hint: "Like cows." },
+                    { zone: "Chemistry", text: "Component of air needed for burning?", choices: ["Nitrogen", "Oxygen", "Carbon Dioxide", "Argon"], correct: 1, hint: "Fire needs it." },
+                    { zone: "Physics", text: "Which is a non-luminous object?", choices: ["Sun", "Moon", "Star", "Torch"], correct: 1, hint: "Doesn't have its own light." },
+                    { zone: "Chemistry", text: "Salt and sand can be separated by?", choices: ["Threshing", "Sieving", "Sedimentation", "Handpicking"], correct: 2, hint: "Using water." },
+                    { zone: "Biology", text: "Roots of which plant store food?", choices: ["Carrot", "Potato", "Onion", "Ginger"], correct: 0, hint: "Orange root." },
+                    { zone: "Chemistry", text: "Irreversible change example?", choices: ["Melting wax", "Burning paper", "Folding clothes", "Freezing water"], correct: 1, hint: "Cannot go back." },
+                    { zone: "Biology", text: "Organism that breaks down dead matter?", choices: ["Producer", "Consumer", "Decomposer", "Parasite"], correct: 2, hint: "Nature's cleaner." },
+                    { zone: "Physics", text: "Light travels in which path?", choices: ["Curved", "Straight", "Zigzag", "Circular"], correct: 1, hint: "Ray of light." },
+                    { zone: "Chemistry", text: "Most common solvent?", choices: ["Alcohol", "Oil", "Water", "Petrol"], correct: 2, hint: "Universal solvent." },
+                    { zone: "Biology", text: "Disease caused by lack of Vitamin A?", choices: ["Beriberi", "Scurvy", "Night Blindness", "Anaemia"], correct: 2, hint: "Affects vision." },
+                    { zone: "Physics", text: "Standard unit of temperature?", choices: ["Kelvin", "Celsius", "Fahrenheit", "Newton"], correct: 0, hint: "K" },
+                    { zone: "Biology", text: "Plant that makes food is a?", choices: ["Consumer", "Parasite", "Producer", "Host"], correct: 2, hint: "Green plants." },
+                    { zone: "Chemistry", text: "Sieving is used to separate?", choices: ["Gas", "Solid mixture", "Liquid", "Solution"], correct: 1, hint: "Different sizes." },
+                    { zone: "Physics", text: "Battery is a combination of?", choices: ["Switches", "Wires", "Cells", "Bulbs"], correct: 2, hint: "Multiple power units." },
+                    { zone: "Biology", text: "Part of flower that attracts insects?", choices: ["Sepal", "Stigma", "Petal", "Ovary"], correct: 2, hint: "Colorful part." },
+                    { zone: "Chemistry", text: "Salt is recovered by which process?", choices: ["Freezing", "Evaporation", "Decantation", "Winnowing"], correct: 1, hint: "Heat helps." },
+                    { zone: "Biology", text: "Fish breathe through?", choices: ["Lungs", "Skin", "Gills", "Spiracles"], correct: 2, hint: "In water." }
+                ],
+                Hard: [
+                    { zone: "Chemistry", text: "Separation of grains from stalks?", choices: ["Winnowing", "Threshing", "Sieving", "Filtration"], correct: 1, hint: "Done after harvesting." },
+                    { zone: "Physics", text: "Smallest particle of matter?", choices: ["Molecule", "Atom", "Cell", "Dust"], correct: 1, hint: "Building block." },
+                    { zone: "Biology", text: "The living place of an organism?", choices: ["Habitat", "Niche", "Community", "Biome"], correct: 0, hint: "Its home." },
+                    { zone: "Physics", text: "Continuous path of electric current?", choices: ["Wire", "Circuit", "Switch", "Battery"], correct: 1, hint: "Must be closed." },
+                    { zone: "Biology", text: "Scurvy is caused by deficiency of?", choices: ["Vitamin A", "Vitamin B", "Vitamin C", "Vitamin D"], correct: 2, hint: "Found in lemons." },
+                    { zone: "Chemistry", text: "Separating lighter from heavier by wind?", choices: ["Sieving", "Winnowing", "Handpicking", "Filtration"], correct: 1, hint: "Uses air flow." },
+                    { zone: "Physics", text: "Materials that allow light to pass?", choices: ["Opaque", "Transparent", "Translucent", "Mirror"], correct: 1, hint: "See-through." },
+                    { zone: "Biology", text: "Flower part that turns into fruit?", choices: ["Petal", "Ovary", "Stamen", "Sepal"], correct: 1, hint: "Female part." },
+                    { zone: "Chemistry", text: "Salt from seawater is obtained by?", choices: ["Condensation", "Evaporation", "Freezing", "Filtration"], correct: 1, hint: "Sun's heat." },
+                    { zone: "Physics", text: "Unit of electric current is?", choices: ["Volt", "Watt", "Ampere", "Ohm"], correct: 2, hint: "A" },
+                    { zone: "Biology", text: "Which joint allows movement in all directions?", choices: ["Hinge", "Ball and Socket", "Pivotal", "Fixed"], correct: 1, hint: "Shoulder joint." },
+                    { zone: "Chemistry", text: "Process of iron rusting is?", choices: ["Physical", "Chemical", "Fast", "Reversible"], correct: 1, hint: "New substance." },
+                    { zone: "Physics", text: "Magnetic material example?", choices: ["Paper", "Plastic", "Iron", "Gold"], correct: 2, hint: "Attracts to magnet." },
+                    { zone: "Biology", text: "Bone that protects the brain?", choices: ["Skull", "Ribcage", "Backbone", "Pelvis"], correct: 0, hint: "Head bone." },
+                    { zone: "Chemistry", text: "Winnowing depends on difference in?", choices: ["Size", "Color", "Weight", "Shape"], correct: 2, hint: "Heavy vs Light." },
+                    { zone: "Physics", text: "A bulb glows due to?", choices: ["Heat", "Reflection", "Gravity", "Friction"], correct: 0, hint: "Filament heats up." },
+                    { zone: "Biology", text: "Leaf venation in grass is?", choices: ["Reticulate", "Parallel", "Circular", "None"], correct: 1, hint: "Straight lines." },
+                    { zone: "Chemistry", text: "Adding solute beyond saturation needs?", choices: ["Cooling", "Heating", "Stirring", "Filtering"], correct: 1, hint: "Increases solubility." },
+                    { zone: "Physics", text: "Like poles of magnet?", choices: ["Attract", "Repel", "Explode", "Stay"], correct: 1, hint: "Same poles." },
+                    { zone: "Biology", text: "Function of skeletal system?", choices: ["Digestion", "Support", "Thinking", "Excretion"], correct: 1, hint: "Structure." }
+                ]
+            },
+            7: {
+                Easy: [
+                    { zone: "Physics", text: "What is the formula for Speed?", choices: ["D * T", "D / T", "T / D", "D + T"], correct: 1, hint: "Distance over Time." },
+                    { zone: "Physics", text: "Device used to measure temperature?", choices: ["Ammeter", "Barometer", "Thermometer", "Speedometer"], correct: 2, hint: "Has Mercury." },
+                    { zone: "Biology", text: "Normal heart rate of an adult?", choices: ["50", "120", "72", "100"], correct: 2, hint: "Beats per minute." },
+                    { zone: "Biology", text: "Green pigment in leaves?", choices: ["Haemoglobin", "Chlorophyll", "Melanin", "Bile"], correct: 1, hint: "Needs sunlight." },
+                    { zone: "Chemistry", text: "pH value of pure water?", choices: ["0", "14", "7", "5"], correct: 2, hint: "It is neutral." },
+                    { zone: "Physics", text: "A standard unit of speed is?", choices: ["Km", "M/s", "S", "M"], correct: 1, hint: "Metres per second." },
+                    { zone: "Chemistry", text: "Acids turn Blue Litmus into?", choices: ["Yellow", "Green", "Red", "Stay Blue"], correct: 2, hint: "Red Alert." },
+                    { zone: "Biology", text: "Insects breathe through?", choices: ["Gills", "Lungs", "Spiracles", "Skin"], correct: 2, hint: "Small holes." },
+                    { zone: "Physics", text: "Heat from Sun reaches us by?", choices: ["Conduction", "Convection", "Radiation", "Insulation"], correct: 2, hint: "Through vacuum." },
+                    { zone: "Biology", text: "Reproductive part of a plant?", choices: ["Leaf", "Stem", "Root", "Flower"], correct: 3, hint: "Beautiful part." },
+                    { zone: "Chemistry", text: "Litmus is obtained from?", choices: ["Rose", "Lichens", "Tulip", "Fungi"], correct: 1, hint: "Natural indicator." },
+                    { zone: "Physics", text: "Mirror used for side view in cars?", choices: ["Plane", "Concave", "Convex", "Cylindrical"], correct: 2, hint: "Wider view." },
+                    { zone: "Biology", text: "Main organ of circulation?", choices: ["Liver", "Lungs", "Heart", "Kidney"], correct: 2, hint: "Pumps blood." },
+                    { zone: "Chemistry", text: "Base turns red litmus into?", choices: ["Yellow", "Pink", "Blue", "Stay Red"], correct: 2, hint: "Blue Base." },
+                    { zone: "Physics", text: "Time period of pendulum depends on?", choices: ["Weight", "Amplitude", "Length", "Color"], correct: 2, hint: "String length." },
+                    { zone: "Biology", text: "Organisms breathing through skin?", choices: ["Fish", "Earthworm", "Human", "Bird"], correct: 1, hint: "Moist skin." },
+                    { zone: "Chemistry", text: "Common salt chemical name?", choices: ["Magnesium Oxide", "Sodium Chloride", "Calcium Carbonate", "Nitrogen"], correct: 1, hint: "NaCl." },
+                    { zone: "Physics", text: "Light travels at roughly?", choices: ["300 m/s", "30,000 km/s", "3,00,000 km/s", "100 km/h"], correct: 2, hint: "Fastest!" },
+                    { zone: "Biology", text: "Process of making food by plants?", choices: ["Respiration", "Digestion", "Photosynthesis", "Excretion"], correct: 2, hint: "Needs sunlight." },
+                    { zone: "Chemistry", text: "Neutralization forms?", choices: ["Acid", "Base", "Salt and Water", "Gas"], correct: 2, hint: "Product." }
+                ],
+                Medium: [
+                    { zone: "Physics", text: "Transfer of heat in liquids?", choices: ["Conduction", "Convection", "Radiation", "Insulation"], correct: 1, hint: "Fluid movement." },
+                    { zone: "Chemistry", text: "Chemical formula for Common Salt?", choices: ["NaCl", "H2O", "CO2", "MgO"], correct: 0, hint: "Sodium Chloride." },
+                    { zone: "Biology", text: "Breakdown of food for energy is?", choices: ["Digestion", "Respiration", "Excretion", "Circulation"], correct: 1, hint: "Happens in cells." },
+                    { zone: "Chemistry", text: "Acid turns Blue Litmus into?", choices: ["Green", "Yellow", "Red", "Blue"], correct: 2, hint: "Danger color." },
+                    { zone: "Biology", text: "Organisms that make their own food?", choices: ["Heterotrophs", "Autotrophs", "Saprophytes", "Parasites"], correct: 1, hint: "Like plants." },
+                    { zone: "Physics", text: "Which mirror forms virtual/same size?", choices: ["Plane", "Concave", "Convex", "Curved"], correct: 0, hint: "Bathroom mirror." },
+                    { zone: "Chemistry", text: "Bases turn Red Litmus into?", choices: ["Green", "Yellow", "Blue", "Stay Red"], correct: 2, hint: "Blue Base." },
+                    { zone: "Biology", text: "Main excretory organ in humans?", choices: ["Liver", "Kidney", "Lungs", "Heart"], correct: 1, hint: "Filters blood." },
+                    { zone: "Chemistry", text: "Rusting is a type of?", choices: ["Physical change", "Chemical change", "Reversible change", "None"], correct: 1, hint: "New substance formed." },
+                    { zone: "Biology", text: "The pulse is felt in?", choices: ["Veins", "Arteries", "Capillaries", "Skin"], correct: 1, hint: "Pumping blood." },
+                    { zone: "Physics", text: "A virtual image is always?", choices: ["Inverted", "Upright", "Blurred", "Dark"], correct: 1, hint: "Erect." },
+                    { zone: "Chemistry", text: "Physical change example?", choices: ["Burning", "Rusting", "Tearing paper", "Cooking"], correct: 2, hint: "No new substance." },
+                    { zone: "Biology", text: "Smallest blood vessels?", choices: ["Veins", "Arteries", "Capillaries", "Aorta"], correct: 2, hint: "Exchange tubes." },
+                    { zone: "Physics", text: "Convection occurs in?", choices: ["Solids", "Liquids/Gases", "Vacuum", "Only metals"], correct: 1, hint: "Fluids." },
+                    { zone: "Chemistry", text: "Indicator from Turmeric turns base?", choices: ["Blue", "Red", "Yellow", "Green"], correct: 1, hint: "Stain color." },
+                    { zone: "Biology", text: "Stomata help in?", choices: ["Absorption", "Exchange of gases", "Support", "Flowering"], correct: 1, hint: "Pores on leaves." },
+                    { zone: "Physics", text: "Periodic motion example?", choices: ["Running", "Falling", "Clock pendulum", "Tossing coin"], correct: 2, hint: "Repeats." },
+                    { zone: "Chemistry", text: "Crystallization is used for?", choices: ["Impurity", "Purification", "Mixing", "Rusting"], correct: 1, hint: "Pure crystals." },
+                    { zone: "Biology", text: "Xylem transports?", choices: ["Food", "Water", "Oxygen", "Waste"], correct: 1, hint: "Up from roots." },
+                    { zone: "Physics", text: "Distance covered per unit time?", choices: ["Velocity", "Speed", "Acceleration", "Force"], correct: 1, hint: "D/T." }
+                ],
+                Hard: [
+                    { zone: "Biology", text: "Losing water from leaves is called?", choices: ["Evaporation", "Transpiration", "Respiration", "Sweating"], correct: 1, hint: "Plant sweating." },
+                    { zone: "Chemistry", text: "Reaction between acid and base?", choices: ["Rusting", "Neutralization", "Combustion", "Decay"], correct: 1, hint: "Forms salt/water." },
+                    { zone: "Physics", text: "Mirror used by dentists?", choices: ["Plane", "Convex", "Concave", "Cylindrical"], correct: 2, hint: "Magnifies image." },
+                    { zone: "Physics", text: "Pendulum time depends on its?", choices: ["Mass", "Color", "Length", "Size"], correct: 2, hint: "String length." },
+                    { zone: "Biology", text: "Percentage of oxygen in inhaled air?", choices: ["0.04%", "21%", "78%", "100%"], correct: 1, hint: "Major component." },
+                    { zone: "Chemistry", text: "Slaked lime formula is?", choices: ["CaO", "CaCO3", "Ca(OH)2", "NaCl"], correct: 2, hint: "Calcium Hydroxide." },
+                    { zone: "Physics", text: "Distance-Time graph of constant speed?", choices: ["Curved", "Straight line", "Zigzag", "Horizontal"], correct: 1, hint: "Linear." },
+                    { zone: "Biology", text: "Anaerobic respiration produces?", choices: ["Water", "Lactic Acid", "Glucose", "Oxygen"], correct: 1, hint: "In muscle cramps." },
+                    { zone: "Chemistry", text: "Gas evolved in Neutralization?", choices: ["None", "Oxygen", "Hydrogen", "Nitrogen"], correct: 0, hint: "Only salt/water." },
+                    { zone: "Physics", text: "Speed of light is roughly?", choices: ["300 km/s", "30,000 km/s", "3,00,000 km/s", "300 m/s"], correct: 2, hint: "Very fast!" },
+                    { zone: "Biology", text: "Budding is seen in?", choices: ["Yeast", "Bread Mold", "Fern", "Moss"], correct: 0, hint: "Single cell fungus." },
+                    { zone: "Chemistry", text: "Ozone protects from?", choices: ["IR rays", "UV rays", "X-rays", "Gamma rays"], correct: 1, hint: "Sun radiation." },
+                    { zone: "Physics", text: "White light is made of how many colors?", choices: ["3", "5", "7", "12"], correct: 2, hint: "Rainbow." },
+                    { zone: "Biology", text: "Blood clotting is helped by?", choices: ["RBCs", "WBCs", "Platelets", "Plasma"], correct: 2, hint: "Stops bleeding." },
+                    { zone: "Chemistry", text: "Chemical name of Baking Soda?", choices: ["Sodium Carbonate", "Sodium Bicarbonate", "Calcium Oxide", "KCl"], correct: 1, hint: "For cooking." },
+                    { zone: "Physics", text: "Lens used in magnifying glass?", choices: ["Concave", "Convex", "Cylindrical", "Plane"], correct: 1, hint: "Thicker in middle." },
+                    { zone: "Biology", text: "Phloem transports?", choices: ["Water", "Minerals", "Food", "Sap"], correct: 2, hint: "From leaves." },
+                    { zone: "Chemistry", text: "Magnesium ribbon burning is?", choices: ["Physical", "Chemical", "Reversible", "None"], correct: 1, hint: "Bright light/Ash." },
+                    { zone: "Physics", text: "Electromagnet works on which effect?", choices: ["Magnetic", "Chemical", "Heating", "Cooling"], correct: 0, hint: "Current to magnet." },
+                    { zone: "Biology", text: "Pollination by wind is?", choices: ["Anemophily", "Entomophily", "Hydrophily", "None"], correct: 0, hint: "Scientific term." }
+                ]
+            },
+            8: {
+                Easy: [
+                    { zone: "Biology", text: "Basic unit of life is?", choices: ["Tissue", "Organ", "Cell", "Atom"], correct: 2, hint: "Building block." },
+                    { zone: "Physics", text: "Force per unit area is?", choices: ["Work", "Power", "Pressure", "Energy"], correct: 2, hint: "P = F/A" },
+                    { zone: "Physics", text: "Like poles of two magnets?", choices: ["Attract", "Repel", "Explode", "Stay Still"], correct: 1, hint: "North-North." },
+                    { zone: "Chemistry", text: "Hardest natural substance?", choices: ["Iron", "Diamond", "Gold", "Steel"], correct: 1, hint: "Pure Carbon." },
+                    { zone: "Biology", text: "Powerhouse of the cell?", choices: ["Nucleus", "Ribosome", "Mitochondria", "Vacuole"], correct: 2, hint: "Makes energy." },
+                    { zone: "Physics", text: "Which force stops slipping?", choices: ["Gravity", "Friction", "Magnetism", "Air"], correct: 1, hint: "Surface grip." },
+                    { zone: "Chemistry", text: "Non-metal used in water purification?", choices: ["Oxygen", "Chlorine", "Nitrogen", "Iodine"], correct: 1, hint: "Kills germs." },
+                    { zone: "Biology", text: "Crop sown in rainy season?", choices: ["Rabi", "Kharif", "Zaid", "Winter"], correct: 1, hint: "Rice/Maize." },
+                    { zone: "Physics", text: "Sound travels fastest in?", choices: ["Air", "Water", "Solids", "Vacuum"], correct: 2, hint: "Dense medium." },
+                    { zone: "Chemistry", text: "Synthetic fiber like silk?", choices: ["Nylon", "Rayon", "Polyester", "Acrylic"], correct: 1, hint: "Artificial silk." }
+                ],
+                Medium: [
+                    { zone: "Chemistry", text: "Metal liquid at room temperature?", choices: ["Iron", "Gold", "Mercury", "Silver"], correct: 2, hint: "In thermometers." },
+                    { zone: "Physics", text: "Loudness depends on sound's?", choices: ["Frequency", "Wavelength", "Amplitude", "Speed"], correct: 2, hint: "Wave height." },
+                    { zone: "Physics", text: "Friction depends on?", choices: ["Weight", "Surface Nature", "Area", "Color"], correct: 1, hint: "Rough/Smooth." },
+                    { zone: "Chemistry", text: "Gas used in colorful balloons?", choices: ["Hydrogen", "Helium", "Oxygen", "Nitrogen"], correct: 1, hint: "Lighter than air." },
+                    { zone: "Biology", text: "Female reproductive cell?", choices: ["Sperm", "Ovum", "Zygote", "Embryo"], correct: 1, hint: "Also called Egg." },
+                    { zone: "Physics", text: "Device for atmospheric pressure?", choices: ["Thermometer", "Barometer", "Speedometer", "Ammeter"], correct: 1, hint: "B..." },
+                    { zone: "Chemistry", text: "Metal that reacts with cold water?", choices: ["Iron", "Copper", "Sodium", "Gold"], correct: 2, hint: "Highly reactive." },
+                    { zone: "Biology", text: "Process of silk production?", choices: ["Pisciculture", "Sericulture", "Apiculture", "Agriculture"], correct: 1, hint: "Silkworms." },
+                    { zone: "Chemistry", text: "Non-metal that is a conductor?", choices: ["Sulphur", "Iodine", "Graphite", "Oxygen"], correct: 2, hint: "In pencils." },
+                    { zone: "Biology", text: "Hormone for 'Fight or Flight'?", choices: ["Thyroxine", "Insulin", "Adrenaline", "Estrogen"], correct: 2, hint: "Stress response." }
+                ],
+                Hard: [
+                    { zone: "Physics", text: "Pitch of sound depends on?", choices: ["Amplitude", "Frequency", "Volume", "Media"], correct: 1, hint: "High/Low sound." },
+                    { zone: "Chemistry", text: "Non-metal liquid at room temp?", choices: ["Chlorine", "Bromine", "Iodine", "Sulphur"], correct: 1, hint: "Reddish brown." },
+                    { zone: "Physics", text: "Device to detect static charge?", choices: ["Microscope", "Electroscope", "Telescope", "Periscope"], correct: 1, hint: "Uses gold leaf." },
+                    { zone: "Chemistry", text: "Solution of metal in Mercury?", choices: ["Alloy", "Amalgam", "Mixture", "Ore"], correct: 1, hint: "Special name." },
+                    { zone: "Biology", text: "Hormone that regulates sugar?", choices: ["Thyroxine", "Adrenaline", "Insulin", "Estrogen"], correct: 2, hint: "Pancreas made." },
+                    { zone: "Physics", text: "1 Joule per second is equal to?", choices: ["1 Newton", "1 Watt", "1 Pascal", "1 Volt"], correct: 1, hint: "Power unit." },
+                    { zone: "Chemistry", text: "Most abundant metal in Earth's crust?", choices: ["Iron", "Aluminum", "Silicon", "Oxygen"], correct: 1, hint: "Al" },
+                    { zone: "Biology", text: "Master gland of the body?", choices: ["Thyroid", "Pituitary", "Adrenal", "Pancreas"], correct: 1, hint: "Small but powerful." },
+                    { zone: "Chemistry", text: "Gas produced by burning fuels in lack of air?", choices: ["CO2", "Carbon Monoxide", "Oxygen", "Hydrogen"], correct: 1, hint: "Poisonous CO." },
+                    { zone: "Physics", text: "Refractive index of diamond?", choices: ["1.33", "2.42", "1.50", "1.00"], correct: 1, hint: "Highest." }
+                ]
+            }
+        };
+
+        // --- State ---
+        let selectedClass = null;
+        let selectedDifficulty = null;
+        let gameQuestions = [];
+        let currentState = {
+            score: 0,
+            coins: 0,
+            lives: 3,
+            currentIdx: 0,
+            timer: 180,
+            interval: null,
+            chaseGap: 30 // 3 strikes (10 units each) to collide
+        };
+
+        // --- Setup Logic ---
+        function selectClass(el) {
+            document.querySelectorAll('.class-card').forEach(c => c.classList.remove('selected'));
+            el.classList.add('selected');
+            selectedClass = el.dataset.class;
+            checkReady();
+        }
+
+        function selectDiff(el) {
+            document.querySelectorAll('.diff-card').forEach(c => c.classList.remove('selected'));
+            el.classList.add('selected');
+            selectedDifficulty = el.dataset.diff;
+            checkReady();
+        }
+
+        function checkReady() {
+            document.getElementById('start-btn').disabled = !(selectedClass && selectedDifficulty);
+        }
+
+        // --- Helper ---
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // --- Game Logic ---
+        function startGame() {
+            const rawQuestions = questionsDB[selectedClass][selectedDifficulty];
+            // Randomly select 10 questions from the pool (or all if less than 10)
+            gameQuestions = shuffleArray([...rawQuestions]).slice(0, 10);
+
+            // Adjust timer based on difficulty (Increasing time span)
+            if (selectedDifficulty === "Easy") currentState.timer = 600; // 10 minutes
+            else if (selectedDifficulty === "Medium") currentState.timer = 480; // 8 minutes
+            else if (selectedDifficulty === "Hard") currentState.timer = 300; // 5 minutes
+
+            document.getElementById('setup-screen').classList.remove('active');
+            document.getElementById('game-screen').classList.add('active');
+
+            currentState.interval = setInterval(updateTimer, 1000);
+            loadQuestion();
+            updateUI();
+        }
+
+        function updateTimer() {
+            if (currentState.timer <= 0) { endGame(false, "Time's up!"); return; }
+            currentState.timer--;
+            let m = Math.floor(currentState.timer / 60);
+            let s = currentState.timer % 60;
+            document.getElementById('timer-val').innerText = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+
+        function loadQuestion() {
+            const q = gameQuestions[currentState.currentIdx];
+            document.getElementById('level-title').innerText = `${q.zone} Zone`;
+            document.getElementById('question-text').innerText = q.text;
+            const container = document.getElementById('choices-container');
+            container.innerHTML = '';
+
+            q.choices.forEach((choice, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.innerText = choice;
+                btn.onclick = () => checkAnswer(idx);
+                container.appendChild(btn);
+            });
+            updatePowerups();
+        }
+
+        function checkAnswer(idx) {
+            const q = gameQuestions[currentState.currentIdx];
+            const btns = document.querySelectorAll('.choice-btn');
+            btns.forEach(b => b.disabled = true);
+
+            if (idx === q.correct) {
+                btns[idx].classList.add('correct');
+                currentState.score += 10;
+                currentState.coins += 1;
+                currentState.chaseGap = Math.min(30, currentState.chaseGap + 5); // Recover distance (max 30)
+                setTimeout(nextQuestion, 1000);
+            } else {
+                btns[idx].classList.add('wrong');
+                btns[q.correct].classList.add('correct');
+                currentState.lives--;
+                currentState.score = Math.max(0, currentState.score - 5);
+                currentState.chaseGap -= 10; // Exactly 3 strikes to collide
+
+                // Danger shake effect
+                document.getElementById('game-container').classList.add('danger-shake');
+                setTimeout(() => document.getElementById('game-container').classList.remove('danger-shake'), 500);
+
+                if (currentState.chaseGap <= 0) {
+                    currentState.chaseGap = 0; // Visual collision
+                    updateUI();
+                    setTimeout(() => endGame(false, "The creature caught you! Mission Failed!"), 800);
+                } else if (currentState.lives <= 0) {
+                    setTimeout(() => endGame(false, "Out of lives!"), 1000);
+                } else {
+                    setTimeout(nextQuestion, 1500);
+                }
+            }
+            updateUI();
+        }
+
+        function nextQuestion() {
+            currentState.currentIdx++;
+            if (currentState.currentIdx >= gameQuestions.length) endGame(true, "Earth is safe!");
+            else loadQuestion();
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('score-val').innerText = currentState.score;
+            document.getElementById('coins-val').innerText = currentState.coins;
+            document.getElementById('lives-val').innerText = currentState.lives;
+
+            const progress = (currentState.currentIdx / gameQuestions.length) * 100;
+            document.getElementById('earth-progress').style.width = `${progress}%`;
+            document.getElementById('earth-status').innerText = `Earth Health: ${Math.round(progress)}%`;
+
+            // Update Chase Sprites
+            // Start player at 35% to keep creature (at player-30) visible at 5%
+            const playerPos = Math.max(0, Math.min(90, 35 + progress * 0.55));
+            const creaturePos = playerPos - currentState.chaseGap;
+
+            document.getElementById('player-sprite').style.left = `${playerPos}%`;
+            document.getElementById('creature-sprite').style.left = `${creaturePos}%`;
+        }
+
+        function updatePowerups() {
+            document.getElementById('hint-btn').disabled = currentState.coins < 2;
+            document.getElementById('skip-btn').disabled = currentState.coins < 5;
+        }
+
+        function useHint() {
+            if (currentState.coins < 2) return;
+            currentState.coins -= 2;
+            alert(`Hint: ${gameQuestions[currentState.currentIdx].hint}`);
+            updateUI();
+        }
+
+        function useSkip() {
+            if (currentState.coins < 5) return;
+            currentState.coins -= 5;
+            nextQuestion();
+        }
+
+        function endGame(win, msg) {
+            clearInterval(currentState.interval);
+            document.getElementById('game-screen').classList.remove('active');
+            document.getElementById('result-screen').classList.add('active');
+            document.getElementById('result-title').innerText = win ? "Mission Accomplished!" : "Mission Failed";
+            document.getElementById('result-message').innerText = msg;
+            document.getElementById('final-score').innerText = currentState.score;
+
+            let rank = "Beginner";
+            if (currentState.score >= 40) rank = "Ultimate Earth Savior";
+            else if (currentState.score >= 25) rank = "Expert";
+            document.getElementById('final-rank').innerText = rank;
+
+            if (win) startConfetti();
+        }
+
+        // --- Info Modal ---
+        function openInfo() {
+            document.getElementById('info-modal').classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+        function closeInfo() {
+            document.getElementById('info-modal').classList.remove('open');
+            document.body.style.overflow = '';
+        }
+        // Close modal if clicking outside the inner box
+        document.getElementById('info-modal').addEventListener('click', function (e) {
+            if (e.target === this) closeInfo();
+        });
+        // Close modal with Escape key
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closeInfo();
+        });
+
+        // --- Background Animation ---
+        (function initBg() {
+            const canvas = document.getElementById('bg-canvas');
+            const ctx = canvas.getContext('2d');
+            const icons = ['⚛', '🧪', '🔬', '💡', '🌌', '⭐'];
+            let W, H, particles = [];
+
+            function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+            function createParticles() {
+                particles = [];
+                for (let i = 0; i < 50; i++) {
+                    particles.push({
+                        x: Math.random() * W, y: Math.random() * H,
+                        size: Math.random() * 20 + 10,
+                        speedY: -(Math.random() * 0.5 + 0.1),
+                        opacity: Math.random() * 0.5,
+                        icon: icons[Math.floor(Math.random() * icons.length)]
+                    });
+                }
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, W, H);
+                particles.forEach(p => {
+                    p.y += p.speedY;
+                    if (p.y < -30) p.y = H + 30;
+                    ctx.globalAlpha = p.opacity;
+                    ctx.font = `${p.size}px serif`;
+                    ctx.fillStyle = '#fff';
+                    ctx.fillText(p.icon, p.x, p.y);
+                });
+                requestAnimationFrame(draw);
+            }
+            window.addEventListener('resize', resize);
+            resize(); createParticles(); draw();
+        })();
+
+        // --- Music Logic (Procedural Ambient) ---
+        let audioCtx = null;
+        let isMusicPlaying = false;
+        let oscillators = [];
+
+        function toggleMusic() {
+            const bgm = document.getElementById('game-bgm');
+            const btn = document.getElementById('music-toggle');
+
+            if (bgm.paused) {
+                bgm.play().catch(e => console.log("Audio play failed:", e));
+                btn.classList.remove('off');
+                btn.innerText = '🎵';
+            } else {
+                bgm.pause();
+                btn.classList.add('off');
+                btn.innerText = '🔇';
+            }
+        }
+
+        // Clean up old music functions
+        function startAmbientMusic() { }
+
+        // --- Confetti ---
+        function startConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            let parts = [];
+            for (let i = 0; i < 100; i++) parts.push({
+                x: Math.random() * canvas.width,
+                y: -10,
+                s: Math.random() * 5 + 2,
+                c: `hsl(${Math.random() * 360}, 100%, 50%)`,
+                v: Math.random() * 3 + 2
+            });
+            function anim() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                parts.forEach(p => {
+                    p.y += p.v;
+                    ctx.fillStyle = p.c;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.s, 0, 6.28);
+                    ctx.fill();
+                    if (p.y > canvas.height) p.y = -10;
+                });
+                requestAnimationFrame(anim);
+            }
+            anim();
+        }
+    </script>
+</body>
+
+</html>
